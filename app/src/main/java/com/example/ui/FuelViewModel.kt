@@ -443,12 +443,19 @@ class FuelViewModel(private val repository: FuelRepository) : ViewModel() {
         val currentOdo = maxOf(maxFuelOdo, maxServiceOdo)
 
         val alerts = services
-            .filter { it.nextDueOdometer != null && it.nextDueOdometer > 0 }
-            .map { service ->
-                val due = service.nextDueOdometer ?: 0.0
+            .groupBy { it.serviceType }
+            .values
+            .mapNotNull { logsOfType ->
+                val latestService = logsOfType.maxWithOrNull(
+                    compareBy<ServiceLog>({ it.odometer }, { it.date }, { it.id })
+                ) ?: return@mapNotNull null
+
+                val due = latestService.nextDueOdometer ?: return@mapNotNull null
+                if (due <= 0) return@mapNotNull null
+
                 val remaining = due - currentOdo
                 ServiceAlert(
-                    serviceType = service.serviceType,
+                    serviceType = latestService.serviceType,
                     nextDueOdometer = due,
                     kmRemaining = remaining,
                     isOverdue = remaining <= 0
